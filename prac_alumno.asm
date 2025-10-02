@@ -210,39 +210,33 @@ getch endp
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 showCursor proc
     push ebp
-	mov  ebp, esp
-	;Inici codi d'alumne de la rutina
+    mov  ebp, esp
 
-	Push_all
+    Push_all
 
-    mov ecx, 0
-    mov ebx, [rowCursor]
-    sub ebx, 1
-    mov edx, [colCursor]
-    sub edx, 65
+    mov ebx, [rowCursor]         ; valor de fila (0–9)
+    mov ecx, [colCursor]         ; valor de columna (0–9)
 
     mov eax, ebx
-    shl eax, 1
-    add eax, [rowScreenIni]
-
-    shl ecx, 2
-    add ecx, [colScreenIni]
-
+    shl eax, 1                   ; multiplicar por 2 si cada fila ocupa 2 líneas
+    add eax, [rowScreenIni]      ; sumar offset inicial
     mov [rowScreen], eax
+
+    shl ecx, 2                   ; multiplicar por 4 si cada columna ocupa 4 espacios
+    add ecx, [colScreenIni]
     mov [colScreen], ecx
-    push eax
-    push ecx
+
+    push eax                    ; rowScreen
+    push ecx                    ; colScreen
     call gotoxy
 
     Pop_all
 
-
-	;Fi codi d'alumne de la rutina
-	mov esp, ebp
-	pop ebp
-	ret
-
+    mov esp, ebp
+    pop ebp
+    ret
 showCursor endp
+
 
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -268,11 +262,15 @@ calcIndex proc
     push eax
     push ebx
 
-    mov eax, row     ; eax = rowCursor
-    mov ebx, 10
-    mul ebx                  ; eax = rowCursor * 10
-    add eax, col       ; eax = eax + colCursor
-    mov pos, eax             ; guardar resultado
+    mov eax, row         ; eax = row
+    mov ebx, row         ; ebx = row
+
+    shl eax, 3           ; eax = row * 8
+    shl ebx, 1           ; ebx = row * 2
+    add eax, ebx         ; eax = row * 10
+
+    add eax, col         ; eax = row * 10 + col
+    mov pos, eax         ; guardar resultado
 
     pop ebx
     pop eax
@@ -317,64 +315,14 @@ calcIndex endp
 showBoard proc
     push ebp
     mov  ebp, esp
-
-    ; Inicialitzar fila (row = 0)
-    mov row, 0
-
-next_row:
-    cmp row, 10
-    jge end_showBoard       ; Si row >= 10, sortir
-
-    ; Inicialitzar columna (col = 0)
-    mov col, 0
-
-next_col:
-    cmp col, 10
-    jge next_row_increment  ; Si col >= 10, passar a la següent fila
-
-    ; Calcular posició a mBoard amb calcIndex(row, col)
-    mov eax, row         ; mueve el valor de row a eax
-    mov rowCursor, eax   ; luego mueve eax a rowCursor
-
-    mov eax, col         ; mueve el valor de col a eax
-    mov colCursor, eax   ; luego mueve eax a colCursor
-
-    call calcIndex          ; retorna pos
-
-    ; Carregar caràcter de mBoard[pos]
-    mov eax, pos
-    movzx ebx, byte ptr [mBoard + eax]
-    mov carac, bl           ; guardar el caràcter
-
-    ; Calcular rowScreen = rowScreenIni + (rowCursor * 2)
-    mov eax, rowCursor
-    shl eax, 1
-    add eax, rowScreenIni
-    mov rowScreen, eax
-
-    ; Calcular colScreen = colScreenIni + (colCursor * 4)
-    mov eax, colCursor
-    shl eax, 2
-    add eax, colScreenIni
-    mov colScreen, eax
-
-    ; Posicionar cursor i imprimir caràcter
-    call gotoxy
-    call printch
-
-    ; Incrementar columna
-    inc col
-    jmp next_col
-
-next_row_increment:
-    inc row
-    jmp next_row
-
-end_showBoard:
+   ; TODO
     mov esp, ebp
     pop ebp
     ret
 showBoard endp
+
+
+
 
 
 
@@ -404,35 +352,33 @@ moveCursor proc
    mov  ebp, esp 
 
    Push_all
-
+ 
    call getch
 
-   mov [tecla], al
-
-   CMP al, 'i'
+   CMP [tecla], 'i'
    JE Amunt
-   CMP al, 'j'
+   CMP [tecla], 'j'
    JE Esquerra
-   CMP al, 'k'
+   CMP [tecla], 'k'
    JE Avall
-   CMP al, 'l'
+   CMP [tecla], 'l'
    JE Dreta
    JMP fi
 
 Amunt:
-   CMP [rowCursor], 0 ;Comprovar si es surt del tauler
+   CMP [rowCursor], 8 ;Comprovar si es surt del tauler
    JE fi
    sub [rowCursor], 1
    JMP fi
 
 Esquerra:
-   CMP [colCursor], 9 ;Comprovar si es surt del tauler
+   CMP [colCursor], 0 ;Comprovar si es surt del tauler
    JE fi
    sub [colCursor], 1
    JMP fi
 
 Avall:
-   CMP [rowCursor], 0 ;Comprovar si es surt del tauler
+   CMP [rowCursor], 5 ;Comprovar si es surt del tauler
    JE fi
    add [rowCursor], 1
    JMP fi
@@ -470,14 +416,13 @@ moveCursorContinuous proc
 
 Bucle:
     call moveCursor
-    cmp [tecla], 's'
+    cmp tecla, 's'
     JE fi
-    cmp [tecla], ' '
+    cmp tecla, ' '
     JE fi
     jmp Bucle
 fi:
     Pop_all
-
     mov esp, ebp
     pop ebp
     ret
@@ -506,31 +451,9 @@ moveCursorContinuous endp
 showPlayer proc
     push ebp
 	mov  ebp, esp
-	; Mostrar número de jugador a [29,15]
-    mov eax, player         ; carregar valor del jugador (1 o 2)
-    add eax, 48             ; convertir a ASCII ('1' = 49, '2' = 50)
-    mov carac, al           ; guardar caràcter a imprimir
 
-    mov rowScreen, 29
-    mov colScreen, 15
-    call gotoxy
-    call printch
+	 ; TODO
 
-    ; Mostrar fitxa del jugador a [29,28]
-    mov eax, player
-    cmp eax, 1
-    je jugador1
-    mov carac, 'O'
-    jmp mostrar_fitxa
-
-jugador1:
-    mov carac, 'X'
-
-mostrar_fitxa:
-    mov rowScreen, 29
-    mov colScreen, 28
-    call gotoxy
-    call printch
 	mov esp, ebp
 	pop ebp
 	ret
