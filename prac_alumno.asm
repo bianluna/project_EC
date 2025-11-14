@@ -128,12 +128,11 @@ gotoxy endp
 printch proc
    push ebp
    mov  ebp, esp
+
    ;guardem l'estat dels registres del processador perqué
    ;les funcions de C no mantenen l'estat dels registres.
    
-   
    Push_all
-   
 
    ; Quan cridem la funció  printch_C(char c) des d'assemblador, 
    ; el paràmetre (carac) s'ha de passar per la pila.
@@ -214,17 +213,17 @@ showCursor proc
 
     Push_all
 
-    mov ebx, [rowCursor]         ; valor de fila (0–9)
-    mov ecx, [colCursor]         ; valor de columna (0–9)
+    mov ebx, [rowCursor]         ; valor de fila (0–9) traigo al registro ebx al contenido de rowcursor
+    mov ecx, [colCursor]         ; valor de columna (0–9) traigo al registro ecx al contenido de colcursor
 
     mov eax, ebx
     shl eax, 1                   ; multiplicar por 2 si cada fila ocupa 2 líneas
     add eax, [rowScreenIni]      ; sumar offset inicial
-    mov [rowScreen], eax
+    mov [rowScreen], eax        ;muevo el contenido de eax como el contenido de rowscreen para actualizar la variable
 
     shl ecx, 2                   ; multiplicar por 4 si cada columna ocupa 4 espacios
-    add ecx, [colScreenIni]
-    mov [colScreen], ecx
+    add ecx, [colScreenIni]      ; sumar offset inicial
+    mov [colScreen], ecx ;muevo el contenido de eax como contenido de rowscreen para actualizar la variable
 
     push eax                    ; rowScreen
     push ecx                    ; colScreen
@@ -235,6 +234,7 @@ showCursor proc
     mov esp, ebp
     pop ebp
     ret
+
 showCursor endp
 
 
@@ -267,7 +267,7 @@ calcIndex proc
 
     shl eax, 3           ; eax = row * 8
     shl ebx, 1           ; ebx = row * 2
-    add eax, ebx         ; eax = row * 10
+    add eax, ebx         ; 
 
     add eax, col         ; eax = row * 10 + col
     mov pos, eax         ; guardar resultado
@@ -315,7 +315,60 @@ calcIndex endp
 showBoard proc
     push ebp
     mov  ebp, esp
-   ; TODO
+   
+     ; Inicialitzar fila (row = 0)
+    mov row, 0
+
+next_row:
+    cmp row, 10
+    jge end_showBoard       ; Si row >= 10, sortir
+
+    ; Inicialitzar columna (col = 0)
+    mov col, 0
+
+next_col:
+    cmp col, 10
+    jge next_row_increment  ; Si col >= 10, passar a la següent fila
+
+    ; Calcular posició a mBoard amb calcIndex(row, col)
+    mov eax, row         ; mueve el valor de row a eax
+    mov rowCursor, eax   ; luego mueve eax a rowCursor
+
+    mov eax, col         ; mueve el valor de col a eax
+    mov colCursor, eax   ; luego mueve eax a colCursor
+
+    call calcIndex          ; retorna pos
+
+    ; Carregar caràcter de mBoard[pos]
+    mov eax, pos
+    movzx ebx, byte ptr [mBoard + eax]
+    mov carac, bl           ; guardar el caràcter
+
+    ; Calcular rowScreen = rowScreenIni + (rowCursor * 2)
+    mov eax, rowCursor
+    shl eax, 1
+    add eax, rowScreenIni
+    mov rowScreen, eax
+
+    ; Calcular colScreen = colScreenIni + (colCursor * 4)
+    mov eax, colCursor
+    shl eax, 2
+    add eax, colScreenIni
+    mov colScreen, eax
+
+    ; Posicionar cursor i imprimir caràcter
+    call gotoxy
+    call printch
+
+    ; Incrementar columna
+    inc col
+    jmp next_col
+
+next_row_increment:
+    inc row
+    jmp next_row
+
+end_showBoard:
     mov esp, ebp
     pop ebp
     ret
@@ -366,7 +419,7 @@ moveCursor proc
    JMP fi
 
 Amunt:
-   CMP [rowCursor], 8 ;Comprovar si es surt del tauler
+   CMP [rowCursor], 0 ;Comprovar si es surt del tauler
    JE fi
    sub [rowCursor], 1
    JMP fi
@@ -378,7 +431,7 @@ Esquerra:
    JMP fi
 
 Avall:
-   CMP [rowCursor], 5 ;Comprovar si es surt del tauler
+   CMP [rowCursor], 9 ;Comprovar si es surt del tauler
    JE fi
    add [rowCursor], 1
    JMP fi
@@ -451,9 +504,40 @@ moveCursorContinuous endp
 showPlayer proc
     push ebp
 	mov  ebp, esp
+	;Inici codi d'alumne de la rutina
+	push_all
 
-	 ; TODO
+	;mov [player], 2
+	mov eax, [player]
+	add al, '0'       ;'0' es el equivalente de sumar 48 para convertir la variable int en ascii (char)
+	mov [carac], al
 
+	mov [rowScreen], 29
+	mov [colScreen], 15
+	call gotoxy
+	call printch
+
+	mov eax, [player]
+	cmp eax, 1
+	je jugador_1
+
+	mov [carac], 'O'
+	jmp fin
+
+	jugador_1:
+	mov [carac], 'X'
+	jmp fin
+
+	
+
+	fin:
+	mov [rowScreen], 29
+	mov [colScreen], 28
+	call gotoxy
+	call printch
+
+	pop_all
+ 	;Fi codi d'alumne de la rutina
 	mov esp, ebp
 	pop ebp
 	ret
@@ -475,7 +559,7 @@ showPlayer endp
 ; 
 ; Aquesta dada es farà servir en la següent tasca per decidir si es pot insertar la fitxa, o no, en
 ; funció del valor de "neighbors", si val zero no es pot fer la inserció, si és diferenet de zero
-; es podrà fer la inserció (això es farà a la rutina putPiece)
+; es podrà fer la inserció (això es farà a la rutina putPiece).
 ; 
 ; Variables utilitzades:
 ; carac:		Variable on s'emmagatzema el caràcter a imprimir per pantalla
@@ -493,7 +577,6 @@ CheckAround proc
 	push ebp
 	mov  ebp, esp
 	;Inici codi d'alumne de la rutina
-	
     ; Inicialitzar comptador de veïns
     mov neighbors, 0
 
@@ -504,7 +587,7 @@ CheckAround proc
     mov col, eax
 
     ; Bucle per recórrer les 8 posicions veïnes
-    mov esi, -1         ; offset fila
+    mov esi, -1 ; offset fila
 next_row_offset:
     cmp esi, 2
     jge end_checkaround
@@ -542,10 +625,10 @@ check_bounds:
     ; Calcular posició a mBoard amb calcIndex(row, col)
     call calcIndex      ; retorna pos
 
-    ; Comprovar si la casella està ocupada (valor diferent de 0)
+    ; Llegir el byte de mBoard[pos] a AL i comprovar si és diferent de 0
     mov eax, pos
-    movzx ebx, byte ptr [mBoard + eax]
-    cmp bl, 0
+    mov al, [mBoard + eax]
+    cmp al, ' '
     je next_col_inc
 
     ; Incrementar comptador de veïns
@@ -570,6 +653,8 @@ end_checkaround:
     mov colScreen, 44
     call gotoxy
     call printch
+
+    
 
 
 
@@ -617,9 +702,64 @@ putPiece proc
 	push ebp
 	mov  ebp, esp
 	;Inici codi d'alumne de la rutina
+	push_all
 
+	call showBoard
+	call showPlayer
+	call moveCursorContinuous
+	mov [insert], 0
 
+	mov al, [tecla]
+	cmp al, 'q'
+	je fi
 
+	cmp al, ' '
+	jne fi
+	
+	;calculo posición y compruebo si la casilla esta vacía
+	mov eax, [rowCursor]
+	mov [row], eax
+	mov eax, [colCursor]
+	mov [col], eax
+	
+	call calcIndex
+	mov eax, [pos]        
+	mov al, [mBoard + eax]         
+	
+	cmp al, ' '
+	jne fi            ; aquí es donde compruebo si esta vacia la casilla
+
+	call CheckAround
+	mov ebx, [neighbors]   ;aquí compruebo si hay vecinos (última condición para poder colocar ficha)
+	cmp ebx, 0
+	je fi
+
+	mov ecx, [player]
+	mov dl, 'O'
+	cmp ecx, 1
+	jne put_piece
+	mov dl, 'X'
+put_piece:
+	mov eax, [rowCursor]
+	mov [row], eax
+	mov eax, [colCursor]
+	mov [col], eax
+	call calcIndex ;pongo las 5 lineas de arriba contando esta misma para colocar la ficha en la casilla correcta, sirve para calcular en la posición que estamos y colocar ahi la ficha
+	mov eax, [pos]
+	mov [mBoard + eax], dl ;coloco la ficha en la casilla donde tengo el cursor
+
+	mov [insert], 1
+
+	mov ebx, [player]
+	cmp ebx, 1
+	jne set_player_1
+	mov [player], 2
+	jmp fi
+set_player_1:
+	mov [player], 1
+
+fi:
+	pop_all
  	;Fi codi d'alumne de la rutina
 	mov esp, ebp
 	pop ebp
